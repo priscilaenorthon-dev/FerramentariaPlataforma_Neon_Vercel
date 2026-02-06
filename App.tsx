@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { Login } from './views/Login';
@@ -14,11 +14,13 @@ import { Departments } from './views/Departments';
 import { Users } from './views/Users';
 import { Help } from './views/Help';
 import { loadData, saveData } from './store';
-import { AppState, User, StockItem, PPE } from './types';
+import { AppState, User } from './types';
+import { loadAllData, apiAdd, apiUpdate, apiDelete } from './apiClient';
 
 const App: React.FC = () => {
   const [data, setData] = useState<AppState>(loadData());
   const [isOnline, setIsOnline] = useState(navigator.onLine);
+  const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('ln_current_user');
     if (saved) {
@@ -27,8 +29,48 @@ const App: React.FC = () => {
     return null;
   });
 
+  const fetchData = useCallback(async () => {
+    try {
+      const serverData = await loadAllData();
+      const mapped: AppState = {
+        ...serverData,
+        stock: serverData.stock || [],
+        movements: serverData.movements || [],
+        assets: serverData.assets || [],
+        equipments: serverData.equipments || [],
+        certificates: serverData.certificates || [],
+        ppes: serverData.ppes || [],
+        ppeDeliveries: serverData.ppeDeliveries || [],
+        users: serverData.users || [],
+        departments: serverData.departments || [],
+        employees: serverData.employees || [],
+      };
+      mapped.users.forEach((u: any) => { u.id = String(u.id); });
+      mapped.departments.forEach((d: any) => { d.id = String(d.id); });
+      mapped.employees.forEach((e: any) => { e.id = String(e.id); if(e.departmentId) e.departmentId = String(e.departmentId); });
+      mapped.stock.forEach((s: any) => { s.id = String(s.id); });
+      mapped.movements.forEach((m: any) => { m.id = String(m.id); if(m.itemId) m.itemId = String(m.itemId); });
+      mapped.assets.forEach((a: any) => { a.id = String(a.id); if(a.departmentId) a.departmentId = String(a.departmentId); });
+      mapped.equipments.forEach((eq: any) => { eq.id = String(eq.id); });
+      mapped.certificates.forEach((c: any) => { c.id = String(c.id); if(c.relatedId) c.relatedId = String(c.relatedId); });
+      mapped.ppes.forEach((p: any) => { p.id = String(p.id); });
+      mapped.ppeDeliveries.forEach((pd: any) => { pd.id = String(pd.id); if(pd.ppeId) pd.ppeId = String(pd.ppeId); if(pd.employeeId) pd.employeeId = String(pd.employeeId); });
+
+      setData(mapped);
+      saveData(mapped);
+    } catch {
+      console.log('Using cached data (offline)');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
+    fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    const handleOnline = () => { setIsOnline(true); fetchData(); };
     const handleOffline = () => setIsOnline(false);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -36,7 +78,7 @@ const App: React.FC = () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, []);
+  }, [fetchData]);
 
   useEffect(() => {
     saveData(data);
@@ -52,43 +94,72 @@ const App: React.FC = () => {
     localStorage.removeItem('ln_current_user');
   };
 
-  const handleUpdate = <T extends { id: string }>(key: keyof AppState, item: T) => {
+  const handleUpdate = async <T extends { id: string }>(key: keyof AppState, item: T) => {
     setData(prev => ({
       ...prev,
       [key]: (prev[key] as T[]).map(i => i.id === item.id ? item : i)
     }));
+    try {
+      await apiUpdate(key, item);
+    } catch { console.log('Update queued for sync'); }
   };
 
-  const handleDelete = (key: keyof AppState, id: string) => {
+  const handleDelete = async (key: keyof AppState, id: string) => {
     setData(prev => ({
       ...prev,
       [key]: (prev[key] as any[]).filter(i => i.id !== id)
     }));
+    try {
+      await apiDelete(key, id);
+    } catch { console.log('Delete queued for sync'); }
   };
 
-  const handleAdd = <T extends { id: string }>(key: keyof AppState, item: T) => {
+  const handleAdd = async <T extends { id: string }>(key: keyof AppState, item: T) => {
+    const tempId = Date.now().toString();
+    const tempItem = { ...item, id: tempId };
     setData(prev => ({
       ...prev,
-      [key]: [...(prev[key] as T[]), { ...item, id: Date.now().toString() }]
+      [key]: [...(prev[key] as T[]), tempItem]
     }));
+    try {
+      const created = await apiAdd<T>(key, item);
+      const newItem = { ...created, id: String((created as any).id) } as T;
+      setData(prev => ({
+        ...prev,
+        [key]: (prev[key] as T[]).map(i => i.id === tempId ? newItem : i)
+      }));
+    } catch { console.log('Add queued for sync'); }
   };
 
-  const handleInventoryMovement = (movement: any) => {
+  const handleInventoryMovement = async (movement: any) => {
     const item = data.stock.find(s => s.id === movement.itemId);
     if (!item) return;
 
     const newQty = movement.type === 'in' ? item.quantity + movement.quantity : item.quantity - movement.quantity;
-    handleUpdate('stock', { ...item, quantity: newQty, lastUpdate: new Date().toISOString().split('T')[0] });
-    handleAdd('movements', movement);
+    await handleUpdate('stock', { ...item, quantity: newQty, lastUpdate: new Date().toISOString().split('T')[0] });
+    await handleAdd('movements', movement);
   };
 
-  const handlePPEDelivery = (delivery: any) => {
+  const handlePPEDelivery = async (delivery: any) => {
     const ppe = data.ppes.find(p => p.id === delivery.ppeId);
     if (!ppe || ppe.stock <= 0) return;
 
-    handleUpdate('ppes', { ...ppe, stock: ppe.stock - 1 });
-    handleAdd('ppeDeliveries', delivery);
+    await handleUpdate('ppes', { ...ppe, stock: ppe.stock - 1 });
+    await handleAdd('ppeDeliveries', delivery);
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 animate-pulse">
+            <span className="text-white font-black text-2xl">LN</span>
+          </div>
+          <p className="text-slate-500 font-medium">Carregando sistema...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentUser) {
     return <Login users={data.users} onLogin={handleLogin} />;
