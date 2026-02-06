@@ -10,7 +10,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = parseInt(process.env.API_PORT || '3001');
+const PORT = parseInt(process.env.API_PORT || '5000');
 const isProduction = process.env.NODE_ENV === 'production' || PORT === 5000;
 
 app.use(cors());
@@ -21,8 +21,9 @@ app.use('/api', apiRoutes);
 if (isProduction) {
   const distPath = path.resolve(__dirname, '..', 'dist');
   if (fs.existsSync(distPath)) {
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { maxAge: '1d' }));
     app.get('/{*splat}', (_req, res) => {
+      res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }
