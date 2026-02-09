@@ -1,6 +1,7 @@
 
 import React, { useState } from 'react';
 import { User } from '../types';
+import { loginUser } from '../apiClient';
 
 interface LoginProps {
   users: User[];
@@ -11,14 +12,28 @@ export const Login: React.FC<LoginProps> = ({ users, onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const user = users.find(u => u.email === email && u.password === password);
-    if (user) {
-      onLogin(user);
-    } else {
-      setError('E-mail ou senha incorretos.');
+    setError('');
+    setLoading(true);
+    try {
+      const user = await loginUser(email, password) as any;
+      if (user && user.id) {
+        onLogin(user);
+      } else {
+        throw new Error('invalid');
+      }
+    } catch {
+      const offlineUser = users.find(u => u.email === email && u.password === password);
+      if (offlineUser) {
+        onLogin(offlineUser);
+      } else {
+        setError('E-mail ou senha incorretos.');
+      }
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -64,8 +79,8 @@ export const Login: React.FC<LoginProps> = ({ users, onLogin }) => {
 
           {error && <p className="text-center text-rose-500 text-sm font-bold bg-rose-50 py-3 rounded-xl animate-bounce">{error}</p>}
 
-          <button type="submit" className="w-full py-5 bg-indigo-600 text-white rounded-[1.5rem] font-bold shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:scale-[1.02] active:scale-95 transition-all text-lg tracking-tight mt-4">
-            Acessar Sistema
+          <button type="submit" disabled={loading} className="w-full py-5 bg-indigo-600 text-white rounded-[1.5rem] font-bold shadow-xl shadow-indigo-100 hover:bg-indigo-700 hover:scale-[1.02] active:scale-95 transition-all text-lg tracking-tight mt-4 disabled:opacity-60 disabled:cursor-not-allowed">
+            {loading ? 'Autenticando...' : 'Acessar Sistema'}
           </button>
         </form>
 
