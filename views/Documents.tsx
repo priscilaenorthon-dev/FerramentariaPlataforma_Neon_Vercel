@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import ReactDOM from 'react-dom';
 
 interface Employee {
   id: string;
@@ -171,8 +172,23 @@ export const DocumentsView: React.FC<{ employees: Employee[], currentUser: { id:
     finally { setGenerating(false); }
   };
 
-  const handleDownloadPdf = (docId: number) => {
-    window.open(`${API}/${docId}/pdf`, '_blank');
+  const handleDownloadPdf = async (docId: number) => {
+    try {
+      const res = await fetch(`${API}/${docId}/pdf`);
+      if (!res.ok) throw new Error('Erro ao baixar PDF');
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `documento_${docId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Erro ao baixar PDF:', err);
+      window.open(`${API}/${docId}/pdf`, '_blank');
+    }
   };
 
   const handleUploadSigned = async (docId: number) => {
@@ -319,9 +335,9 @@ export const DocumentsView: React.FC<{ employees: Employee[], currentUser: { id:
         </div>
       )}
 
-      {showModal && (
+      {showModal && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-fade-in">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg" style={{ animation: 'fadeIn 0.3s ease-out forwards' }}>
             <div className="p-6 border-b border-slate-100">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-800">Gerar {typeLabels[activeTab]}</h2>
@@ -418,12 +434,13 @@ export const DocumentsView: React.FC<{ employees: Employee[], currentUser: { id:
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {detailDoc && (
+      {detailDoc && ReactDOM.createPortal(
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-fade-in max-h-[80vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] overflow-y-auto" style={{ animation: 'fadeIn 0.3s ease-out forwards' }}>
             <div className="p-6 border-b border-slate-100 sticky top-0 bg-white rounded-t-2xl">
               <div className="flex items-center justify-between">
                 <h2 className="text-lg font-bold text-slate-800">Detalhes do Documento</h2>
@@ -456,7 +473,8 @@ export const DocumentsView: React.FC<{ employees: Employee[], currentUser: { id:
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
