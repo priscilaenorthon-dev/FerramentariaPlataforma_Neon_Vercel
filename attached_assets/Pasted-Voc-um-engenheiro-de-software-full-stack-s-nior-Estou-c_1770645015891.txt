@@ -1,0 +1,89 @@
+Você é um engenheiro de software full-stack sênior. Estou construindo um sistema SaaS (rodando no Replit) para controle de Almoxarifado/Ativos, com telas já prontas iguais às referências:
+- EPIs: catálogo em cards + botão “Nova Entrega” + aba Histórico Global
+- Equipamentos: lista com status (Operacional/Falha/Em Reparo) + botão “Novo Equipamento”
+Não altere o visual/UX existente além do necessário para adicionar as novas funcionalidades.
+
+OBJETIVO (NOVO):
+Criar o módulo “Documentos” com 3 tipos:
+1) FICHA DE EPI (documento por colaborador, com registro de entregas/devoluções e termo de responsabilidade)
+2) CAUTELA DE FERRAMENTAL/EQUIPAMENTOS (documento por colaborador com itens retirados e devolução)
+3) NADA CONSTA (certidão por colaborador dizendo que não há pendências de devolução)
+
+IMPORTANTE:
+- Os modelos/layout de “Cautela” precisam seguir os dois Excel anexos:
+  - “CAUTELA DE E EPI COM COD.xls”
+  - “CAUTELA DE EQUIPAMENTOS E FERRAMENTAL.xls”
+Use esses arquivos como referência de campos, colunas e estrutura do documento.
+- O sistema deve gerar PDF desses documentos (download/visualização).
+- Permitir anexar PDF assinado ao documento.
+- Manter histórico do documento: data de geração, data de assinatura e status.
+- Implementar regras de pendência para “Nada Consta”.
+
+NAVEGAÇÃO / UX:
+1) Adicionar item de menu na sidebar: “Documentos”
+2) Tela “Documentos” com 3 abas:
+   - “Ficha de EPI”
+   - “Cautela Ferramental”
+   - “Nada Consta”
+3) Cada aba deve ter:
+   - filtro por colaborador (nome, matrícula ou setor)
+   - botão “Gerar Documento”
+   - listagem de documentos gerados com status:
+     (Rascunho, Emitido, Assinado, Cancelado)
+
+REGRAS DE NEGÓCIO:
+
+A) FICHA DE EPI:
+- Ao gerar, puxar automaticamente o histórico de entregas e devoluções de EPIs do colaborador.
+- Montar o documento conforme o Excel modelo, contendo colunas como:
+  ITEM, QTD, DESCRIÇÃO, UN, FABRICANTE/MODELO, CA, MATRÍCULA,
+  ASSINATURA, DATA, RUBRICA, DEVOLUÇÃO (SUB / CÓD / DATA),
+  NOME DO ALMOXARIFADO.
+- Caso o EPI ainda não tenha sido devolvido, os campos de devolução devem ficar em branco.
+- Incluir campos de cabeçalho como:
+  Nome do colaborador, Matrícula, Função, Contrato, Local e Data.
+
+B) CAUTELA DE EQUIPAMENTOS / FERRAMENTAL:
+- Ao gerar, listar automaticamente os equipamentos e ferramentas entregues ao colaborador.
+- Seguir fielmente o layout do Excel de referência, incluindo:
+  ITEM, EQUIPAMENTO/FERRAMENTAL, TAG/SERIAL, MATRÍCULA,
+  NOME DO ALMOXARIFADO, DATA, RUBRICA,
+  DEVOLUÇÃO (CÓD / DATA / SUB).
+- Se a quantidade de itens ultrapassar uma página, o PDF deve paginar corretamente.
+
+C) NADA CONSTA:
+- O “Nada Consta” só pode ser emitido se NÃO existir pendência.
+- Pendência é definida como:
+  - qualquer EPI, equipamento ou ferramenta entregue sem devolução registrada.
+- Caso existam pendências:
+  - bloquear a emissão do Nada Consta
+  - exibir na tela a lista de pendências (item, data da entrega, dias em aberto).
+- Se não houver pendências:
+  - gerar o PDF de Nada Consta com:
+    Nome, Matrícula, Setor, Contrato, Data de emissão
+    e texto declarando inexistência de pendências até a data atual.
+
+PDF / DOCUMENTOS:
+- Implementar geração de PDF seguindo fielmente os modelos Excel anexos.
+- Os PDFs devem conter:
+  - Cabeçalho institucional
+  - Tabela com colunas idênticas às do Excel
+  - Rodapé com observações e códigos (PE, DT, IU, DV, SP), conforme modelo.
+- Permitir:
+  - baixar o PDF gerado
+  - anexar PDF assinado posteriormente
+  - alterar status do documento para “Assinado”.
+
+INTEGRAÇÃO COM TELAS EXISTENTES:
+- A partir das telas de EPIs e Equipamentos:
+  - após registrar uma entrega, permitir atalho para “Gerar Documento”.
+- O módulo Documentos deve usar os dados já existentes no sistema,
+  sem duplicar cadastros.
+
+CHECKLIST DE ENTREGA:
+1) Menu “Documentos” visível e funcional
+2) Geração de PDF da Ficha de EPI baseada no histórico real
+3) Geração de PDF da Cautela de Ferramental/Equipamentos
+4) Bloqueio e validação correta do Nada Consta
+5) Upload e visualização de documento assinado
+6) Histórico e status dos documentos funcionando corretamente

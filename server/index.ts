@@ -5,6 +5,7 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { initDatabase } from './db';
 import apiRoutes from './routes';
+import documentRoutes from './documentRoutes';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +17,12 @@ const isProduction = process.env.NODE_ENV === 'production' || PORT === 5000;
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
+const uploadsPath = path.resolve(__dirname, '..', 'uploads');
+if (!fs.existsSync(uploadsPath)) fs.mkdirSync(uploadsPath, { recursive: true });
+app.use('/uploads', express.static(uploadsPath));
+
 app.use('/api', apiRoutes);
+app.use('/api/documents', documentRoutes);
 
 if (isProduction) {
   const distPath = path.resolve(__dirname, '..', 'dist');

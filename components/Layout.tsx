@@ -47,6 +47,7 @@ export const Layout: React.FC<{ children: React.ReactNode, isOnline: boolean, us
     if (path === '/assets') return 'Patrimônio';
     if (path === '/equipment') return 'Equipamentos';
     if (path === '/certificates') return 'Certificados';
+    if (path === '/documents') return 'Documentos';
     if (path === '/departments') return 'Departamentos';
     if (path === '/users') return 'Gestão de Usuários';
     if (path === '/help') return 'Central de Ajuda';
@@ -101,6 +102,9 @@ export const Layout: React.FC<{ children: React.ReactNode, isOnline: boolean, us
           <NavLink collapsed={!sidebarOpen} to="/assets" label="Patrimônio" active={location.pathname === '/assets'} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745V21a2 2 0 002 2h14a2 2 0 002-2v-7.745zM21 8a2 2 0 00-2-2h-5V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2H3a2 2 0 00-2 2v3h20V8z" /></svg>} />
           <NavLink collapsed={!sidebarOpen} to="/equipment" label="Equipamentos" active={location.pathname === '/equipment'} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" /></svg>} />
           <NavLink collapsed={!sidebarOpen} to="/certificates" label="Certificados" active={location.pathname === '/certificates'} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>} />
+
+          <div className="pt-2 pb-1"><p className={`px-4 text-[9px] font-black text-slate-400 uppercase tracking-[0.2em] ${!sidebarOpen ? 'text-center px-0' : ''}`}>{sidebarOpen ? 'Documentos' : 'Doc'}</p></div>
+          <NavLink collapsed={!sidebarOpen} to="/documents" label="Documentos" active={location.pathname === '/documents'} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>} />
 
           <div className="pt-4 border-t border-slate-100 mt-4">
             <NavLink collapsed={!sidebarOpen} to="/users" label="Usuários" active={location.pathname === '/users'} icon={<svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>} />

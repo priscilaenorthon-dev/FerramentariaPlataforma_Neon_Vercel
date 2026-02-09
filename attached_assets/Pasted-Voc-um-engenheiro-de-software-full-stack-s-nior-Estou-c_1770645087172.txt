@@ -1,0 +1,121 @@
+Você é um engenheiro de software full-stack sênior. Estou construindo um sistema SaaS (rodando no Replit) para controle de Almoxarifado/Ativos, com telas já prontas iguais às referências:
+- EPIs: catálogo em cards + botão “Nova Entrega” + aba Histórico Global
+- Equipamentos: lista com status (Operacional/Falha/Em Reparo) + botão “Novo Equipamento”
+Não altere o visual/UX existente além do necessário para adicionar as novas funcionalidades.
+
+OBJETIVO (NOVO):
+Criar o módulo “Documentos” com 3 tipos:
+1) FICHA DE EPI (documento por colaborador, com registro de entregas/devoluções e termo de responsabilidade)
+2) CAUTELA DE FERRAMENTAL/EQUIPAMENTOS (documento por colaborador com itens retirados e devolução)
+3) NADA CONSTA (certidão por colaborador dizendo que não há pendências de devolução)
+
+IMPORTANTE:
+- Os modelos/layout de “Cautela” precisam seguir os dois Excel anexos:
+  - “CAUTELA DE E EPI COM COD.xls”
+  - “CAUTELA DE EQUIPAMENTOS E FERRAMENTAL.xls”
+Use esses arquivos como referência de campos e estrutura do documento.
+- O sistema deve gerar PDF desses documentos (download/visualização) e permitir anexar PDF assinado.
+- Manter histórico/auditoria: quem gerou, quando gerou, quando foi assinado, versão do documento.
+- Implementar regras de pendência para “Nada Consta”.
+
+ARQUITETURA (faça adequado ao stack atual do projeto):
+- Se já existir backend + banco, reaproveite.
+- Se não existir, criar API em Node/Express (ou framework que já estiver) + banco (PostgreSQL recomendado).
+- Criar migrations/ORM (Prisma recomendado se compatível).
+- Frontend: manter o design atual (componentes, sidebar, botões, cards).
+
+NAVEGAÇÃO/UX:
+1) Adicionar item de menu na sidebar: “Documentos”
+2) Tela Documentos com 3 abas:
+   - “Ficha de EPI”
+   - “Cautela Ferramental”
+   - “Nada Consta”
+3) Cada aba tem:
+   - filtro por colaborador (nome/matrícula/setor)
+   - botão “Gerar Documento” (ou “Nova Emissão”)
+   - listagem de documentos gerados (status: Rascunho, Emitido, Assinado, Cancelado)
+
+MODELO DE DADOS (criar tabelas/coleções):
+- employees (colaboradores): id, nome, matricula, funcao, setor_id, contrato, status(ativo/inativo)
+- epi_items (catálogo de EPIs): id, nome, ca, validade_meses, unidade, caracteristicas(fabricante/modelo), codigo_interno, estoque_atual
+- equipment_items (equipamentos/ferramental): id, nome, tag_serial, categoria(equipamento|ferramental), status_operacional, codigo_interno, estoque_atual (se aplicável)
+- deliveries (movimentações/entregas): id, employee_id, item_type(epi|equip), item_id, qtd, data_entrega, entregue_por_user_id, assinatura_colaborador (opcional), observacao
+- returns (devoluções): id, delivery_id, data_devolucao, cod_motivo (PE/DT/IU/DV/SP), sub_flag(boolean), recebido_por_user_id, observacao
+- documents:
+  id, employee_id, type(ficha_epi|cautela_ferramental|nada_consta),
+  status(draft|issued|signed|canceled),
+  issue_date, signed_date,
+  generated_pdf_url, signed_pdf_url,
+  payload_json (snapshot dos itens/linhas e campos preenchidos),
+  created_by_user_id, created_at, updated_at, version
+- document_lines (opcional, se preferir normalizar):
+  id, document_id, item_type, item_id, descricao_snapshot, qtd, unidade, ca, fabricante_modelo, tag_serial, data_entrega, assinatura, rubrica, devolucao_cod, devolucao_data, sub_flag, almoxarifado_nome
+
+REGRAS DE NEGÓCIO:
+A) FICHA DE EPI:
+- Ao gerar, puxar do histórico de entregas/devoluções do colaborador (EPI) e montar “linhas” no formato do Excel:
+  colunas esperadas (como no modelo): ITEM, QTD, DESCRIÇÃO, UN, (Fabricante/Mod), CA, MATRÍCULA, ASSINATURA, DATA, RUBRICA INTEGRANTE, DEVOLUÇÃO (SUB / CÓD / DATA), NOME ALMOXARIFADO.
+- “DEVOLUÇÃO” deve aparecer se houver devolução vinculada à entrega; caso não exista, fica em branco.
+- Deve existir um campo “LOCAL E DATA”, “ASSINATURA DO INTEGRANTE” (se o modelo pedir), e “CONTRATO”.
+
+B) CAUTELA EQUIPAMENTOS/FERRAMENTAL:
+- Ao gerar, puxar entregas do tipo equipamento/ferramental do colaborador e montar linhas conforme o Excel:
+  ITEM, EQUIPAMENTO/FERRAMENTAL, TAG/SERIAL, MATRÍCULA, NOME ALMOXARIFADO, DATA, RUBRICA INTEGRANTE, DEVOLUÇÃO (CÓD, DATA, SUB).
+- Suportar “verso”/segunda página se passar do limite de linhas: paginar no PDF.
+
+C) NADA CONSTA:
+- “Nada Consta” só pode ser “Emitido” se NÃO houver pendência:
+  Pendência = qualquer entrega sem devolução registrada (para EPIs e para Ferramental/Equipamentos) OU qualquer devolução marcada como “SUB” mas sem registro de substituição/baixa (se você já tiver essa lógica).
+- O documento deve conter: Nome, Matrícula, Setor, Contrato, Data de emissão, e texto padrão afirmando que não há pendências até aquela data.
+- Se houver pendências, mostrar na tela “Pendências encontradas” com lista (item, data entrega, tipo, dias em aberto) e bloquear emissão (permitir apenas gerar “Rascunho” com marca d’água “PENDENTE”).
+
+PDF / TEMPLATE:
+- Implementar geração de PDF fiel ao layout dos Excel anexos:
+  - Cabeçalho e campos principais (NOME, FUNÇÃO, MATRÍCULA, CONTRATO, LOCAL E DATA, etc.)
+  - Tabela com as colunas citadas
+  - Rodapé com códigos de motivo (PE/DT/IU/DV/SP) conforme aparece no modelo
+- Pode usar uma destas abordagens:
+  1) HTML/CSS -> PDF (Puppeteer/Playwright) com templates
+  2) PDFKit/ReportLab equivalente em Node
+Escolha a mais confiável no Replit.
+- Salvar PDF gerado em storage do projeto (ou bucket se existir) e registrar URL no documents.generated_pdf_url.
+- Permitir upload de PDF assinado e salvar em documents.signed_pdf_url.
+
+TELAS (frontend):
+- “Documentos”:
+  - filtro por colaborador
+  - botões: “Gerar Documento” / “Baixar PDF” / “Anexar Assinado” / “Ver Detalhes”
+  - detalhes mostram o snapshot (payload_json) e linhas
+- Dentro de “EPIs” e “Equipamentos” adicionar atalho contextual:
+  - Ao selecionar um colaborador numa entrega, permitir “Gerar documento (Ficha EPI / Cautela)” após confirmar a movimentação.
+
+SEGURANÇA / PERFIS:
+- Respeitar usuários existentes:
+  - admin: tudo
+  - almoxarife: gerar/emitir, registrar entrega/devolução, anexar assinado
+  - viewer: apenas visualizar/baixar PDFs
+Se não existir RBAC, criar simples via roles.
+
+MIGRAÇÃO / COMPATIBILIDADE:
+- Não quebrar dados existentes.
+- Criar migrations incrementais.
+- Criar seeds opcionais de exemplo (1 colaborador, 3 EPIs, 2 ferramentas) para teste.
+
+CHECKLIST DE ENTREGA (aceitação):
+1) Menu “Documentos” funcionando com as 3 abas
+2) Gerar PDF de Ficha de EPI baseado no histórico do colaborador
+3) Gerar PDF de Cautela de Ferramental/Equipamentos baseado no histórico do colaborador
+4) “Nada Consta” bloqueia emissão se houver pendência e lista pendências
+5) Upload de PDF assinado e troca de status para “Assinado”
+6) Histórico/auditoria por documento (quem gerou, quando, versão)
+
+Agora implemente isso no código do projeto atual:
+- Identifique stack existente e adapte
+- Crie tabelas/migrations
+- Crie endpoints REST (ou conforme o padrão do projeto)
+- Crie componentes/telas mantendo o design atual
+- Crie templates PDF e geração
+- Inclua testes mínimos (ou rotas de verificação) e documentação rápida no README (como gerar/baixar/anexar).
+
+
+Observação, coloque em desenvolvimento para meu cliente já testar a funcionalidade.

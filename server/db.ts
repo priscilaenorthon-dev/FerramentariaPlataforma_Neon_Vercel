@@ -106,6 +106,48 @@ export async function initDatabase() {
         expiry_date VARCHAR(50),
         signature TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS documents (
+        id SERIAL PRIMARY KEY,
+        employee_id INTEGER REFERENCES employees(id) ON DELETE CASCADE,
+        employee_name VARCHAR(255),
+        type VARCHAR(50) NOT NULL,
+        status VARCHAR(50) NOT NULL DEFAULT 'draft',
+        issue_date VARCHAR(50),
+        signed_date VARCHAR(50),
+        generated_pdf_url TEXT,
+        signed_pdf_url TEXT,
+        payload_json JSONB,
+        contract VARCHAR(255),
+        location_date VARCHAR(255),
+        created_by_user_id INTEGER,
+        created_by_name VARCHAR(255),
+        version INTEGER DEFAULT 1,
+        created_at TIMESTAMP DEFAULT NOW(),
+        updated_at TIMESTAMP DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS document_lines (
+        id SERIAL PRIMARY KEY,
+        document_id INTEGER REFERENCES documents(id) ON DELETE CASCADE,
+        line_number INTEGER,
+        item_type VARCHAR(50),
+        item_id INTEGER,
+        description_snapshot VARCHAR(500),
+        qty INTEGER DEFAULT 1,
+        unit VARCHAR(50),
+        ca VARCHAR(100),
+        manufacturer_model VARCHAR(255),
+        tag_serial VARCHAR(255),
+        badge_id VARCHAR(100),
+        delivery_date VARCHAR(50),
+        signature VARCHAR(255),
+        rubric VARCHAR(255),
+        return_code VARCHAR(10),
+        return_date VARCHAR(50),
+        return_sub BOOLEAN DEFAULT FALSE,
+        warehouse_name VARCHAR(255)
+      );
     `);
 
     const { rows } = await client.query('SELECT COUNT(*) FROM departments');

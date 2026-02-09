@@ -13,6 +13,7 @@ import { CertificatesView } from './views/Certificates';
 import { Departments } from './views/Departments';
 import { Users } from './views/Users';
 import { Help } from './views/Help';
+import { DocumentsView } from './views/Documents';
 import { loadData, saveData } from './store';
 import { AppState, User } from './types';
 import { loadAllData, apiAdd, apiUpdate, apiDelete } from './apiClient';
@@ -179,6 +180,7 @@ const App: React.FC = () => {
           <Route path="/assets" element={<Assets assets={data.assets} departments={data.departments} onAdd={(asset) => handleAdd('assets', asset as any)} onUpdate={(asset) => handleUpdate('assets', asset as any)} onDelete={(id) => handleDelete('assets', id)} />} />
           <Route path="/equipment" element={<EquipmentView equipments={data.equipments} onAdd={(eq) => handleAdd('equipments', eq as any)} onUpdate={(eq) => handleUpdate('equipments', eq as any)} onDelete={(id) => handleDelete('equipments', id)} />} />
           <Route path="/certificates" element={<CertificatesView certificates={data.certificates} onUpdate={(cert) => handleUpdate('certificates', cert)} onAdd={(cert) => handleAdd('certificates', cert as any)} onDelete={(id) => handleDelete('certificates', id)} />} />
+          <Route path="/documents" element={<DocumentsView employees={data.employees} currentUser={currentUser} />} />
           <Route path="/users" element={<Users users={data.users} onAdd={(u) => handleAdd('users', u as any)} onUpdate={(u) => handleUpdate('users', u as any)} onDelete={(id) => handleDelete('users', id)} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>

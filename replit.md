@@ -4,6 +4,7 @@
 Corporate management system (LN Sistema) built with React + TypeScript + Vite + Express + PostgreSQL. Features inventory management, asset tracking, employee management, PPE (EPI) management, certificates, equipment tracking, and department management. Data is stored in PostgreSQL with localStorage as offline fallback.
 
 ## Recent Changes
+- 2026-02-09: Added Documents module with 3 document types (Ficha de EPI, Cautela Ferramental, Nada Consta). PDF generation with PDFKit. Upload of signed PDFs. Pendency check for Nada Consta. Audit trail (who generated, when, version).
 - 2026-02-06: Added PostgreSQL database backend with Express API server. All CRUD operations now persist to the database. Frontend fetches from API with offline fallback to localStorage.
 - 2026-02-06: Initial setup - configured Vite for port 5000, added Tailwind CSS via PostCSS, set up PWA with vite-plugin-pwa for offline support, added login flow with localStorage persistence.
 
@@ -29,16 +30,26 @@ Corporate management system (LN Sistema) built with React + TypeScript + Vite + 
 - `index.tsx` - Entry point
 - `store.ts` - localStorage persistence (offline cache)
 - `types.ts` - TypeScript interfaces
-- `views/` - Page components (Dashboard, Inventory, Employees, Assets, Equipment, Certificates, PPE, Departments, Users, Help, Login, Movements)
+- `views/` - Page components (Dashboard, Inventory, Employees, Assets, Equipment, Certificates, PPE, Departments, Users, Help, Login, Movements, Documents)
 - `components/Layout.tsx` - Main layout with sidebar navigation
 - `src/index.css` - Tailwind CSS entry point
 - `public/icons/` - PWA icons
 - `server/index.ts` - Express server entry point
 - `server/db.ts` - PostgreSQL connection pool, schema creation, seed data
 - `server/routes.ts` - REST API routes with generic CRUD handler
+- `server/documentRoutes.ts` - Document-specific API routes (CRUD, PDF generation, upload signed, pendency check)
+- `uploads/` - Generated and uploaded PDF files
 
 ### Database Tables
-departments, users, employees, stock, movements, assets, equipments, certificates, ppes, ppe_deliveries
+departments, users, employees, stock, movements, assets, equipments, certificates, ppes, ppe_deliveries, documents, document_lines
+
+### Documents Module
+- **Ficha de EPI**: Document per employee with EPI delivery/return history, follows Excel template layout
+- **Cautela Ferramental**: Document per employee with equipment/tools, follows Excel template layout
+- **Nada Consta**: Certificate confirming no pending returns; blocked if pendencies exist (generates as draft with PENDENTE watermark)
+- PDF generation: PDFKit-based, faithful to Excel templates with headers, tables, substitution codes footer
+- Signed PDF upload: Multer-based file upload, changes document status to "signed"
+- Statuses: draft, issued, signed, canceled
 
 ### Login Credentials
 - Admin: admin@lnsistema.com / admin
