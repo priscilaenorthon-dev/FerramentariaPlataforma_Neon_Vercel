@@ -336,7 +336,7 @@ async function generatePDF(docId: number): Promise<string> {
   });
 }
 
-function drawTableCell(pdf: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, text: string, opts?: { fontSize?: number, bold?: boolean, align?: string, bg?: string }) {
+function drawCell(pdf: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, text: string, opts?: { fontSize?: number, bold?: boolean, align?: string, bg?: string, underline?: boolean, vAlign?: string }) {
   if (opts?.bg) {
     pdf.save().rect(x, y, w, h).fill(opts.bg).restore();
   }
@@ -344,207 +344,309 @@ function drawTableCell(pdf: PDFKit.PDFDocument, x: number, y: number, w: number,
   const fontSize = opts?.fontSize || 6;
   if (opts?.bold) pdf.font('Helvetica-Bold');
   else pdf.font('Helvetica');
-  pdf.fontSize(fontSize).text(text || '', x + 2, y + 2, { width: w - 4, height: h - 4, align: (opts?.align as any) || 'left' });
+  if (opts?.underline) pdf.font('Helvetica-Bold');
+  const textY = opts?.vAlign === 'center' ? y + (h - fontSize) / 2 : y + 2;
+  pdf.fontSize(fontSize).text(text || '', x + 2, textY, { width: w - 4, height: h - 4, align: (opts?.align as any) || 'left' });
+}
+
+function drawMergedHeader(pdf: PDFKit.PDFDocument, x: number, y: number, w: number, h: number, text: string, opts?: { fontSize?: number, bold?: boolean, align?: string, bg?: string }) {
+  if (opts?.bg) {
+    pdf.save().rect(x, y, w, h).fill(opts.bg).restore();
+  }
+  pdf.rect(x, y, w, h).stroke();
+  const fontSize = opts?.fontSize || 6;
+  if (opts?.bold) pdf.font('Helvetica-Bold');
+  else pdf.font('Helvetica');
+  pdf.fontSize(fontSize).text(text || '', x + 2, y + (h - fontSize) / 2, { width: w - 4, align: (opts?.align as any) || 'center' });
 }
 
 function renderEpiPdf(pdf: PDFKit.PDFDocument, doc: any, emp: any, lines: any[], pageW: number) {
   const startX = 30;
+  const tableW = pageW;
   let y = 30;
 
-  pdf.font('Helvetica-Bold').fontSize(14).text('CAUTELA DE EPI', startX, y, { width: pageW, align: 'center' });
+  const titleW = tableW - 100;
+  pdf.rect(startX, y, tableW, 30).stroke();
+  pdf.rect(startX + titleW, y, 100, 30).stroke();
+  pdf.font('Helvetica-Bold').fontSize(11).text('CAUTELA DE EPI', startX, y + 3, { width: titleW, align: 'center' });
+  pdf.fontSize(8).text('EQUIPAMENTO DE PROTEÇÃO INDIVIDUAL', startX, y + 16, { width: titleW, align: 'center' });
+  pdf.fontSize(8).text('CONTRATO', startX + titleW, y + 4, { width: 100, align: 'center' });
+  pdf.font('Helvetica').fontSize(8).text(doc.contract || '', startX + titleW, y + 16, { width: 100, align: 'center' });
+  y += 30;
+
+  const nameW = tableW * 0.45;
+  const funcW = tableW * 0.35;
+  const matW = tableW - nameW - funcW;
+  pdf.rect(startX, y, nameW, 16).stroke();
+  pdf.rect(startX + nameW, y, funcW, 16).stroke();
+  pdf.rect(startX + nameW + funcW, y, matW, 16).stroke();
+  pdf.font('Helvetica-Bold').fontSize(7);
+  pdf.text('NOME:', startX + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.name || doc.employee_name || '', startX + 35, y + 2, { width: nameW - 38 });
+  pdf.font('Helvetica-Bold').fontSize(7).text('FUNÇÃO:', startX + nameW + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.role || '', startX + nameW + 42, y + 2, { width: funcW - 45 });
+  pdf.font('Helvetica-Bold').fontSize(7).text('MATRÍCULA:', startX + nameW + funcW + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.badge_id || '', startX + nameW + funcW + 55, y + 2, { width: matW - 58 });
   y += 16;
-  pdf.fontSize(10).text('EQUIPAMENTO DE PROTEÇÃO INDIVIDUAL', startX, y, { width: pageW, align: 'center' });
-  y += 18;
 
-  pdf.font('Helvetica-Bold').fontSize(9);
-  pdf.text(`CONTRATO: ${doc.contract || ''}`, startX + pageW - 200, y - 34, { width: 200, align: 'right' });
-
-  pdf.font('Helvetica').fontSize(9);
-  pdf.text(`NOME: ${emp.name || doc.employee_name || ''}`, startX, y);
-  y += 14;
-  pdf.text(`FUNÇÃO: ${emp.role || ''}          MATRÍCULA: ${emp.badge_id || ''}`, startX, y);
-  y += 18;
-
-  pdf.font('Helvetica-Bold').fontSize(8).text('TERMO DE RESPONSABILIDADE', startX, y, { width: pageW, align: 'center' });
+  y += 4;
+  pdf.font('Helvetica-Bold').fontSize(8).text('TERMO DE RESPONSABILIDADE', startX, y, { width: tableW, align: 'center' });
   y += 12;
-  pdf.font('Helvetica').fontSize(6.5);
-  const termoText = 'POR MEIO DESTE DECLARO QUE RECEBI DA EMPRESA GRATUITAMENTE, TREINAMENTO SOBRE EQUIPAMENTO DE PROTEÇÃO INDIVIDUAL (EPI). OS EQUIPAMENTOS DE PROTEÇÃO INDIVIDUAL, DESCRIMINADOS ABAIXO E NO VERSO, SÃO PARA USO CONSTANTE E OBRIGATÓRIO NO SERVIÇO SOB PENA DE DEMISSÃO POR "JUSTA CAUSA" QUANDO NÃO UTILIZADOS PARA A FINALIDADE A QUE SE DESTINAM, CONFORME A ORIENTAÇÃO DA NR-01 e NR-06 DA PORTARIA MTE 3.214/78. ASSUMO PELOS MESMOS INTEIRA RESPONSABILIDADE DE GUARDA, CONSERVAÇÃO E TROCA CASO ESTEJA IMPRÓPRIO PARA O USO.';
-  pdf.text(termoText, startX, y, { width: pageW, align: 'justify' });
-  y += 42;
+  pdf.font('Helvetica').fontSize(5.8);
+  const termoText = 'POR MEIO DESTE DECLARO QUE RECEBI DA EMPRESA GRATUITAMENTE, ';
+  const termoTextBold = 'TREINAMENTO SOBRE EQUIPAMENTO DE PROTEÇÃO INDIVIDUAL (EPI).';
+  const termoText2 = ' OS EQUIPAMENTOS DE PROTEÇÃO INDIVIDUAL, DESCRIMINADOS ABAIXO E NO VERSO, SÃO PARA USO CONSTANTE E OBRIGATÓRIO NO SERVIÇO SOB PENA DE DEMISSÃO POR "JUSTA CAUSA" QUANDO NÃO UTILIZADOS ';
+  const termoTextBold2 = 'PARA A FINALIDADE A QUE SE DESTINAM,';
+  const termoText3 = ' CONFORME A ORIENTAÇÃO DA NR-01 e NR-06 DA PORTARIA MTE 3.214/78. ';
+  const termoTextBold3 = 'ASSUMO PELOS MESMOS INTEIRA RESPONSABILIDADE DE GUARDA, CONSERVAÇÃO E TROCA CASO ESTEJA IMPRÓPRIO PARA O USO.';
+  const fullTermo = termoText + termoTextBold + termoText2 + termoTextBold2 + termoText3 + termoTextBold3;
+  pdf.text(fullTermo, startX, y, { width: tableW, align: 'justify' });
+  y += 36;
 
-  pdf.fontSize(6.5);
-  pdf.text('ASSUMIREI O ÔNUS EM CASO:', startX, y);
+  y += 6;
+  pdf.font('Helvetica-Bold').fontSize(6.5).text('ASSUMIREI O ÔNUS EM CASO:', startX + tableW / 2 - 100, y, { width: 200, align: 'center' });
   y += 10;
-  pdf.text('1º Perda ou extravio / 2º Adulteração / 3º Não devolução à Empresa se afastado do serviço ou por rescisão de contrato.', startX, y, { width: pageW });
-  y += 14;
-
-  pdf.font('Helvetica-Bold').fontSize(8);
-  pdf.text(`LOCAL E DATA: ${doc.location_date || ''}`, startX, y);
-  y += 14;
-  pdf.text('ASSINATURA DO INTEGRANTE: _________________________________', startX + pageW / 2 - 50, y);
-  y += 20;
-
-  const colWidths = [25, 25, 90, 25, 70, 35, 40, 55, 40, 55, 22, 35, 80];
-  const headers1 = ['ITEM', 'QTD.', 'DESCRIÇÃO', 'UN', 'CARACTERÍSTICAS', '', 'REGISTRO ENTREGA', '', 'RECEBI EPI', '', 'DEVOLUÇÃO', '', ''];
-  const headers2 = ['', '', '', '', '(Fabricante/mod.)', 'CA', 'MATRIC.', 'ASSINATURA', 'DATA', 'RUBRICA INTEG.', 'SUB.', 'CÓD.', 'DATA  |  NOME ALMOX.'];
-
-  let hx = startX;
-  for (let c = 0; c < colWidths.length; c++) {
-    drawTableCell(pdf, hx, y, colWidths[c], 12, headers1[c], { fontSize: 5, bold: true, align: 'center', bg: '#e2e8f0' });
-    hx += colWidths[c];
-  }
-  y += 12;
-  hx = startX;
-  for (let c = 0; c < colWidths.length; c++) {
-    drawTableCell(pdf, hx, y, colWidths[c], 12, headers2[c], { fontSize: 5, bold: true, align: 'center', bg: '#f1f5f9' });
-    hx += colWidths[c];
-  }
+  pdf.font('Helvetica').fontSize(6);
+  pdf.text('1º Perda ou extravio / 2º Adulteração / 3º Não devolução à Empresa se afastado do serviço ou por rescisão de contrato.', startX, y, { width: tableW, align: 'center' });
   y += 12;
 
-  const maxLines = lines.length || 20;
+  pdf.font('Helvetica-Bold').fontSize(7);
+  pdf.text(`LOCAL E DATA:  ${doc.location_date || ''}`, startX, y);
+  y += 14;
+  pdf.text('ASSINATURA DO INTEGRANTE', startX + tableW - 200, y, { width: 200, align: 'right' });
+  y += 16;
+
+  const epiCols = {
+    item: 22, qtd: 22, desc: 95, un: 22,
+    fab: 62, ca: 32,
+    matric: 38, assinatura: 52,
+    data: 38, rubrica: 52,
+    codSub: 20, dataDev: 35, nomeAlmox: 45
+  };
+  const totalCols = Object.values(epiCols).reduce((a, b) => a + b, 0);
+  const scale = tableW / totalCols;
+  const cw = Object.fromEntries(Object.entries(epiCols).map(([k, v]) => [k, Math.floor(v * scale)]));
+  const remainder = tableW - Object.values(cw).reduce((a: number, b: number) => a + b, 0);
+  cw.desc += remainder;
+
+  function drawEpiHeaders(pdf: PDFKit.PDFDocument, startX: number, y: number, cw: any): number {
+    const headerH = 14;
+    const subHeaderH = 14;
+    let cx = startX;
+
+    drawMergedHeader(pdf, cx, y, cw.item, headerH * 2, 'ITEM', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    cx += cw.item;
+    drawMergedHeader(pdf, cx, y, cw.qtd, headerH * 2, 'QTD.', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    cx += cw.qtd;
+    drawMergedHeader(pdf, cx, y, cw.desc, headerH * 2, 'DESCRIÇÃO', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    cx += cw.desc;
+    drawMergedHeader(pdf, cx, y, cw.un, headerH * 2, 'UN', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    cx += cw.un;
+
+    const caracW = cw.fab + cw.ca;
+    drawMergedHeader(pdf, cx, y, caracW, headerH, 'CARACTERÍSTICAS', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+
+    const regEntregaW = cw.matric + cw.assinatura;
+    drawMergedHeader(pdf, cx + caracW, y, regEntregaW, headerH, 'REGISTRO DE ENTREGA DO EPI AO\nINTEGRANTE', { fontSize: 4.5, bold: true, bg: '#e8e8e8' });
+
+    const recebiW = cw.data + cw.rubrica;
+    drawMergedHeader(pdf, cx + caracW + regEntregaW, y, recebiW, headerH, 'RECEBEI O EPI E TREINAMENTO PARA\nUTILIZAÇÃO', { fontSize: 4.5, bold: true, bg: '#e8e8e8' });
+
+    const devW = cw.codSub + cw.dataDev + cw.nomeAlmox;
+    drawMergedHeader(pdf, cx + caracW + regEntregaW + recebiW, y, devW, headerH, 'DEVOLUÇÃO', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    y += headerH;
+
+    cx = startX + cw.item + cw.qtd + cw.desc + cw.un;
+    drawCell(pdf, cx, y, cw.fab, subHeaderH, '(Fabricante/mod.)', { fontSize: 4.5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.fab;
+    drawCell(pdf, cx, y, cw.ca, subHeaderH, 'C.A.', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.ca;
+    drawCell(pdf, cx, y, cw.matric, subHeaderH, 'MATRIC.', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.matric;
+    drawCell(pdf, cx, y, cw.assinatura, subHeaderH, 'ASSINATURA', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.assinatura;
+    drawCell(pdf, cx, y, cw.data, subHeaderH, 'DATA', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.data;
+    drawCell(pdf, cx, y, cw.rubrica, subHeaderH, 'RUBRICA INTEGRANTE', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.rubrica;
+    drawCell(pdf, cx, y, cw.codSub, subHeaderH, 'CÓD.\nSUB.', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.codSub;
+    drawCell(pdf, cx, y, cw.dataDev, subHeaderH, 'DATA', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.dataDev;
+    drawCell(pdf, cx, y, cw.nomeAlmox, subHeaderH, 'NOME ALMOXARIFADO', { fontSize: 3.8, bold: true, align: 'center', bg: '#f0f0f0' });
+    return y + subHeaderH;
+  }
+
+  y = drawEpiHeaders(pdf, startX, y, cw);
+
   const rowH = 14;
-  for (let r = 0; r < Math.max(maxLines, 15); r++) {
+  const totalRows = Math.max(lines.length, 15);
+  for (let r = 0; r < totalRows; r++) {
     if (y + rowH > pdf.page.height - 80) {
       pdf.addPage();
       y = 30;
+      y = drawEpiHeaders(pdf, startX, y, cw);
     }
     const line = lines[r] || {};
-    const vals = [
-      String(r + 1),
-      line.qty ? String(line.qty) : '',
-      line.description_snapshot || '',
-      line.unit || '',
-      line.manufacturer_model || '',
-      line.ca || '',
-      line.badge_id || '',
-      line.signature || '',
-      line.delivery_date || '',
-      line.rubric || '',
-      line.return_sub ? 'X' : '',
-      line.return_code || '',
-      `${line.return_date || ''}  ${line.warehouse_name || ''}`,
-    ];
-    hx = startX;
-    for (let c = 0; c < colWidths.length; c++) {
-      drawTableCell(pdf, hx, y, colWidths[c], rowH, vals[c], { fontSize: 5.5 });
-      hx += colWidths[c];
-    }
+    let cx = startX;
+    drawCell(pdf, cx, y, cw.item, rowH, String(r + 1), { fontSize: 5.5, align: 'center' }); cx += cw.item;
+    drawCell(pdf, cx, y, cw.qtd, rowH, line.qty ? String(line.qty) : '', { fontSize: 5.5, align: 'center' }); cx += cw.qtd;
+    drawCell(pdf, cx, y, cw.desc, rowH, line.description_snapshot || '', { fontSize: 5.5 }); cx += cw.desc;
+    drawCell(pdf, cx, y, cw.un, rowH, line.unit || '', { fontSize: 5.5, align: 'center' }); cx += cw.un;
+    drawCell(pdf, cx, y, cw.fab, rowH, line.manufacturer_model || '', { fontSize: 5 }); cx += cw.fab;
+    drawCell(pdf, cx, y, cw.ca, rowH, line.ca || '', { fontSize: 5, align: 'center' }); cx += cw.ca;
+    drawCell(pdf, cx, y, cw.matric, rowH, line.badge_id || '', { fontSize: 5, align: 'center' }); cx += cw.matric;
+    drawCell(pdf, cx, y, cw.assinatura, rowH, line.signature || '', { fontSize: 5 }); cx += cw.assinatura;
+    drawCell(pdf, cx, y, cw.data, rowH, line.delivery_date || '', { fontSize: 5, align: 'center' }); cx += cw.data;
+    drawCell(pdf, cx, y, cw.rubrica, rowH, line.rubric || '', { fontSize: 5 }); cx += cw.rubrica;
+    drawCell(pdf, cx, y, cw.codSub, rowH, line.return_sub ? 'X' : '', { fontSize: 5, align: 'center' }); cx += cw.codSub;
+    drawCell(pdf, cx, y, cw.dataDev, rowH, line.return_date || '', { fontSize: 5, align: 'center' }); cx += cw.dataDev;
+    drawCell(pdf, cx, y, cw.nomeAlmox, rowH, line.warehouse_name || '', { fontSize: 5 });
     y += rowH;
   }
 
-  y += 8;
-  pdf.font('Helvetica-Bold').fontSize(6.5);
-  pdf.text('CÓDIGO DE SUBSTITUIÇÃO', startX, y, { width: pageW, align: 'center' });
+  y += 6;
+  pdf.font('Helvetica-Bold').fontSize(7).text('CÓDIGO DE SUBSTITUIÇÃO', startX, y, { width: tableW, align: 'center' });
   y += 10;
-  pdf.font('Helvetica').fontSize(6);
-  pdf.text('[PE] PERDA OU EXTRAVIO  -  [DT] DANIFICADO NO TRABALHO  -  [IU] IMPRÓPRIO PARA O USO  -  [DV] DEVOLUÇÃO  -  [SP] SUBSTITUIÇÃO POR PERDA DA VIDA ÚTIL', startX, y, { width: pageW, align: 'center' });
+  pdf.font('Helvetica').fontSize(5.5);
+  pdf.text('[PE] PERDA OU EXTRAVIO  -  [DT] DANIFICADO NO TRABALHO  -  [IU] IMPRÓPRIO PARA O USO  -  [DV] DEVOLUÇÃO  -  [SP] SUBSTITUIÇÃO POR PERDA DA VIDA ÚTIL', startX, y, { width: tableW, align: 'center' });
   y += 12;
-  pdf.font('Helvetica-Bold').fontSize(7);
-  pdf.text('OBSERVAÇÕES:', startX, y);
-  y += 20;
-  pdf.moveTo(startX, y).lineTo(startX + pageW, y).stroke();
+  pdf.font('Helvetica-Bold').fontSize(7).text('OBSERVAÇÕES:', startX, y);
+  y += 14;
+  pdf.moveTo(startX, y).lineTo(startX + tableW, y).stroke();
   y += 10;
-  pdf.moveTo(startX, y).lineTo(startX + pageW, y).stroke();
-
-  pdf.fontSize(5).font('Helvetica').text('FO.PL.SMS 004-01 r01', startX, pdf.page.height - 40, { width: pageW, align: 'right' });
+  pdf.moveTo(startX, y).lineTo(startX + tableW, y).stroke();
 }
 
 function renderEquipmentPdf(pdf: PDFKit.PDFDocument, doc: any, emp: any, lines: any[], pageW: number) {
   const startX = 30;
+  const tableW = pageW;
   let y = 30;
 
-  pdf.font('Helvetica-Bold').fontSize(14).text('CAUTELA DE', startX, y, { width: pageW, align: 'center' });
+  const titleW = tableW - 100;
+  pdf.rect(startX, y, tableW, 30).stroke();
+  pdf.rect(startX + titleW, y, 100, 30).stroke();
+  pdf.font('Helvetica-Bold').fontSize(11).text('CAUTELA DE', startX, y + 3, { width: titleW, align: 'center' });
+  pdf.fontSize(8).text('EQUIPAMENTOS E FERRAMENTAL', startX, y + 16, { width: titleW, align: 'center' });
+  pdf.fontSize(8).text('CONTRATO', startX + titleW, y + 4, { width: 100, align: 'center' });
+  pdf.font('Helvetica').fontSize(8).text(doc.contract || '', startX + titleW, y + 16, { width: 100, align: 'center' });
+  y += 30;
+
+  const nameW = tableW * 0.40;
+  const funcW = tableW * 0.30;
+  const matW = tableW - nameW - funcW;
+  pdf.rect(startX, y, nameW, 16).stroke();
+  pdf.rect(startX + nameW, y, funcW, 16).stroke();
+  pdf.rect(startX + nameW + funcW, y, matW, 16).stroke();
+  pdf.font('Helvetica-Bold').fontSize(7);
+  pdf.text('NOME :', startX + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.name || doc.employee_name || '', startX + 35, y + 2, { width: nameW - 38 });
+  pdf.font('Helvetica-Bold').fontSize(7).text('FUNÇÃO:', startX + nameW + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.role || '', startX + nameW + 42, y + 2, { width: funcW - 45 });
+  pdf.font('Helvetica-Bold').fontSize(7).text('MATRÍCULA:', startX + nameW + funcW + 3, y + 2);
+  pdf.font('Helvetica').fontSize(7).text(emp.badge_id || '', startX + nameW + funcW + 55, y + 2, { width: matW - 58 });
   y += 16;
-  pdf.fontSize(10).text('EQUIPAMENTOS E FERRAMENTAL', startX, y, { width: pageW, align: 'center' });
-  y += 18;
 
-  pdf.font('Helvetica-Bold').fontSize(9);
-  pdf.text(`CONTRATO: ${doc.contract || ''}`, startX + pageW - 200, y - 34, { width: 200, align: 'right' });
-
-  pdf.font('Helvetica').fontSize(9);
-  pdf.text(`NOME: ${emp.name || doc.employee_name || ''}`, startX, y);
-  y += 14;
-  pdf.text(`FUNÇÃO: ${emp.role || ''}          MATRÍCULA: ${emp.badge_id || ''}`, startX, y);
-  y += 18;
-
-  pdf.font('Helvetica-Bold').fontSize(8).text('TERMO DE RESPONSABILIDADE', startX, y, { width: pageW, align: 'center' });
+  y += 4;
+  pdf.font('Helvetica-Bold').fontSize(8).text('TERMO DE RESPONSABILIDADE', startX, y, { width: tableW, align: 'center' });
   y += 12;
-  pdf.font('Helvetica').fontSize(6.5);
-  const termoText = 'POR MEIO DESTE, DECLARO QUE RECEBI DA EMPRESA GRATUITAMENTE, TREINAMENTO SOBRE USO DOS EQUIPAMENTOS DISCRIMINADOS ABAIXO E NO VERSO. ASSUMO TOTAL RESPONSABILIDADE PELA GUARDA, CONSERVAÇÃO DO MATERIAL, SELO DE IDENTIFICAÇÃO E USO DOS EQUIPAMENTOS ENQUANTO EM MEU PODER ESTIVER. ESTOU CIENTE QUE A TRANSFERÊNCIA DE POSSE, SOMENTE SERÁ VÁLIDA, MEDIANTE ASSINATURA DE DEVOLUÇÃO E RETIRADA DOS MESMOS. A DEVOLUÇÃO DOS EQUIPAMENTOS DEVERÁ SER REALIZADA, SOMENTE PELO MESMO INTEGRANTE QUE OS RETIROU. ASSUMIREI O ÔNUS EM CASO DE PERDA, EXTRAVIO, ADULTERAÇÃO, MÁ CONSERVAÇÃO E NÃO DEVOLUÇÃO À EMPRESA, EM CASO DE DESEMBARQUE, AFASTAMENTO OU RESCISÃO DE CONTRATO.';
-  pdf.text(termoText, startX, y, { width: pageW, align: 'justify' });
-  y += 48;
+  pdf.font('Helvetica').fontSize(5.8);
+  const termoEquip = 'POR MEIO DESTE, DECLARO QUE RECEBI DA EMPRESA GRATUITAMENTE, TREINAMENTO SOBRE USO DOS EQUIPAMENTOS DISCRIMINADOS ABAIXO E NO VERSO. ASSUMO TOTAL RESPONSABILIDADE PELA GUARDA, CONSERVAÇÃO DO MATERIAL, SELO DE IDENTIFICAÇÃO E USO DOS EQUIPAMENTOS ENQUANTO EM MEU PODER ESTIVER. ESTOU CIENTE QUE A TRANSFERÊNCIA DE POSSE, SOMENTE SERÁ VÁLIDA, MEDIANTE ASSINATURA DE DEVOLUÇÃO E RETIRADA DOS MESMOS. A DEVOLUÇÃO DOS EQUIPAMENTOS DEVERÁ SER REALIZADA, SOMENTE PELO MESMO INTEGRANTE QUE OS RETIROU. ASSUMIREI O ÔNUS EM CASO DE PERDA, EXTRAVIO, ADULTERAÇÃO, MÁ CONSERVAÇÃO E NÃO DEVOLUÇÃO À EMPRESA, EM CASO DE DESEMBARQUE, AFASTAMENTO OU RESCISÃO DE CONTRATO.';
+  pdf.text(termoEquip, startX, y, { width: tableW, align: 'justify' });
+  y += 40;
 
-  pdf.font('Helvetica-Bold').fontSize(8);
-  pdf.text(`LOCAL E DATA: ${doc.location_date || ''}`, startX, y);
-  y += 14;
-  pdf.text('ASSINATURA DO INTEGRANTE: _________________________________', startX + pageW / 2 - 50, y);
-  y += 20;
+  y += 6;
+  pdf.font('Helvetica').fontSize(8).text('MACAÉ', startX + 10, y);
+  y += 12;
+  pdf.font('Helvetica-Bold').fontSize(7);
+  pdf.text(`LOCAL  E  DATA`, startX + 10, y);
+  pdf.text('ASSINATURA DO INTEGRANTE', startX + tableW - 200, y, { width: 190, align: 'right' });
+  y += 16;
 
-  const colWidths = [25, 120, 65, 45, 70, 40, 55, 22, 35, 60];
-  const headers1 = ['ITEM', 'EQUIPAMENTO/FERRAMENTAL', 'TAG/SERIAL', 'REGISTRO ENTREGA', '', 'RECEBIMENTO', '', 'DEVOLUÇÃO', '', ''];
-  const headers2 = ['', '', '', 'MATRIC.', 'NOME ALMOXARIFADO', 'DATA', 'RUBRICA INTEG.', 'SUB.', 'CÓD.', 'DATA  |  NOME ALMOX.'];
+  const eqCols = {
+    item: 25, equip: 150, tag: 70,
+    matric: 40, nomeAlmox: 70,
+    data: 40, rubrica: 55,
+    codSub: 22, dataDev: 32, nomeAlmoxDev: 32
+  };
+  const totalCols = Object.values(eqCols).reduce((a, b) => a + b, 0);
+  const scale = tableW / totalCols;
+  const cw = Object.fromEntries(Object.entries(eqCols).map(([k, v]) => [k, Math.floor(v * scale)]));
+  const remainder = tableW - Object.values(cw).reduce((a: number, b: number) => a + b, 0);
+  cw.equip += remainder;
 
-  let hx = startX;
-  for (let c = 0; c < colWidths.length; c++) {
-    drawTableCell(pdf, hx, y, colWidths[c], 12, headers1[c], { fontSize: 5, bold: true, align: 'center', bg: '#e2e8f0' });
-    hx += colWidths[c];
+  function drawEquipHeaders(pdf: PDFKit.PDFDocument, startX: number, y: number, cw: any) {
+    const headerH = 14;
+    const subHeaderH = 14;
+    let cx = startX;
+
+    drawMergedHeader(pdf, cx, y, cw.item, headerH * 2, 'ITEM', { fontSize: 5.5, bold: true, bg: '#e8e8e8' });
+    cx += cw.item;
+    drawMergedHeader(pdf, cx, y, cw.equip, headerH * 2, 'EQUIPAMENTO/FERRAMENTAL', { fontSize: 5.5, bold: true, bg: '#e8e8e8' });
+    cx += cw.equip;
+    drawMergedHeader(pdf, cx, y, cw.tag, headerH * 2, 'TAG/ SERIAL', { fontSize: 5.5, bold: true, bg: '#e8e8e8' });
+    cx += cw.tag;
+
+    const regW = cw.matric + cw.nomeAlmox;
+    drawMergedHeader(pdf, cx, y, regW, headerH, 'REGISTRO DE ENTREGA AO\nINTEGRANTE', { fontSize: 4.5, bold: true, bg: '#e8e8e8' });
+
+    const recW = cw.data + cw.rubrica;
+    drawMergedHeader(pdf, cx + regW, y, recW, headerH, 'RECEBIMENTO PARA UTILIZAÇÃO', { fontSize: 4.5, bold: true, bg: '#e8e8e8' });
+
+    const devW = cw.codSub + cw.dataDev + cw.nomeAlmoxDev;
+    drawMergedHeader(pdf, cx + regW + recW, y, devW, headerH, 'DEVOLUÇÃO', { fontSize: 5, bold: true, bg: '#e8e8e8' });
+    const sy = y + headerH;
+
+    cx = startX + cw.item + cw.equip + cw.tag;
+    drawCell(pdf, cx, sy, cw.matric, subHeaderH, 'MATRIC.', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.matric;
+    drawCell(pdf, cx, sy, cw.nomeAlmox, subHeaderH, 'NOME ALMOXARIFADO', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.nomeAlmox;
+    drawCell(pdf, cx, sy, cw.data, subHeaderH, 'DATA', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.data;
+    drawCell(pdf, cx, sy, cw.rubrica, subHeaderH, 'RUBRICA INTEGRANTE', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.rubrica;
+    drawCell(pdf, cx, sy, cw.codSub, subHeaderH, 'CÓD.\nSUB.', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.codSub;
+    drawCell(pdf, cx, sy, cw.dataDev, subHeaderH, 'DATA', { fontSize: 5, bold: true, align: 'center', bg: '#f0f0f0' });
+    cx += cw.dataDev;
+    drawCell(pdf, cx, sy, cw.nomeAlmoxDev, subHeaderH, 'NOME\nALMOX.', { fontSize: 4, bold: true, align: 'center', bg: '#f0f0f0' });
+
+    return sy + subHeaderH;
   }
-  y += 12;
-  hx = startX;
-  for (let c = 0; c < colWidths.length; c++) {
-    drawTableCell(pdf, hx, y, colWidths[c], 12, headers2[c], { fontSize: 5, bold: true, align: 'center', bg: '#f1f5f9' });
-    hx += colWidths[c];
-  }
-  y += 12;
+
+  y = drawEquipHeaders(pdf, startX, y, cw);
 
   const rowH = 14;
-  for (let r = 0; r < Math.max(lines.length, 17); r++) {
+  const totalRows = Math.max(lines.length, 39);
+  for (let r = 0; r < totalRows; r++) {
     if (y + rowH > pdf.page.height - 80) {
       pdf.addPage();
       y = 30;
-      hx = startX;
-      for (let c = 0; c < colWidths.length; c++) {
-        drawTableCell(pdf, hx, y, colWidths[c], 12, headers1[c], { fontSize: 5, bold: true, align: 'center', bg: '#e2e8f0' });
-        hx += colWidths[c];
-      }
-      y += 12;
-      hx = startX;
-      for (let c = 0; c < colWidths.length; c++) {
-        drawTableCell(pdf, hx, y, colWidths[c], 12, headers2[c], { fontSize: 5, bold: true, align: 'center', bg: '#f1f5f9' });
-        hx += colWidths[c];
-      }
-      y += 12;
+      y = drawEquipHeaders(pdf, startX, y, cw);
     }
     const line = lines[r] || {};
-    const vals = [
-      String(r + 1),
-      line.description_snapshot || '',
-      line.tag_serial || '',
-      line.badge_id || '',
-      line.warehouse_name || '',
-      line.delivery_date || '',
-      line.rubric || '',
-      line.return_sub ? 'X' : '',
-      line.return_code || '',
-      `${line.return_date || ''}  ${line.warehouse_name || ''}`,
-    ];
-    hx = startX;
-    for (let c = 0; c < colWidths.length; c++) {
-      drawTableCell(pdf, hx, y, colWidths[c], rowH, vals[c], { fontSize: 5.5 });
-      hx += colWidths[c];
-    }
+    let cx = startX;
+    drawCell(pdf, cx, y, cw.item, rowH, String(r + 1), { fontSize: 5.5, align: 'center' }); cx += cw.item;
+    drawCell(pdf, cx, y, cw.equip, rowH, line.description_snapshot || '', { fontSize: 5.5 }); cx += cw.equip;
+    drawCell(pdf, cx, y, cw.tag, rowH, line.tag_serial || '', { fontSize: 5 }); cx += cw.tag;
+    drawCell(pdf, cx, y, cw.matric, rowH, line.badge_id || '', { fontSize: 5, align: 'center' }); cx += cw.matric;
+    drawCell(pdf, cx, y, cw.nomeAlmox, rowH, line.warehouse_name || '', { fontSize: 5 }); cx += cw.nomeAlmox;
+    drawCell(pdf, cx, y, cw.data, rowH, line.delivery_date || '', { fontSize: 5, align: 'center' }); cx += cw.data;
+    drawCell(pdf, cx, y, cw.rubrica, rowH, line.rubric || '', { fontSize: 5 }); cx += cw.rubrica;
+    drawCell(pdf, cx, y, cw.codSub, rowH, line.return_sub ? 'X' : '', { fontSize: 5, align: 'center' }); cx += cw.codSub;
+    drawCell(pdf, cx, y, cw.dataDev, rowH, line.return_date || '', { fontSize: 5, align: 'center' }); cx += cw.dataDev;
+    drawCell(pdf, cx, y, cw.nomeAlmoxDev, rowH, line.warehouse_name || '', { fontSize: 5 });
     y += rowH;
   }
 
-  y += 8;
-  pdf.font('Helvetica-Bold').fontSize(6.5);
-  pdf.text('CÓDIGO DE SUBSTITUIÇÃO', startX, y, { width: pageW, align: 'center' });
+  y += 6;
+  pdf.font('Helvetica-Bold').fontSize(7).text('CÓDIGO DE SUBSTITUIÇÃO', startX, y, { width: tableW, align: 'center' });
   y += 10;
-  pdf.font('Helvetica').fontSize(6);
-  pdf.text('[PE] PERDA OU EXTRAVIO  -  [DT] DANIFICADO NO TRABALHO  -  [IU] IMPRÓPRIO PARA O USO  -  [DV] DEVOLUÇÃO  -  [SP] SUBSTITUIÇÃO POR PERDA DA VIDA ÚTIL', startX, y, { width: pageW, align: 'center' });
+  pdf.font('Helvetica').fontSize(5.5);
+  pdf.text('[PE] PERDA OU EXTRAVIO  -  [DT] DANIFICADO NO TRABALHO  -  [IU] IMPRÓPRIO PARA O USO  -  [DV] DEVOLUÇÃO  -  [SP] SUBSTITUIÇÃO POR PERDA DA VIDA ÚTIL', startX, y, { width: tableW, align: 'center' });
   y += 12;
-  pdf.font('Helvetica-Bold').fontSize(7);
-  pdf.text('OBSERVAÇÕES:', startX, y);
+  pdf.font('Helvetica-Bold').fontSize(7).text('OBSERVAÇÕES:', startX, y);
 }
 
 function renderNadaConstaPdf(pdf: PDFKit.PDFDocument, doc: any, emp: any, pageW: number) {
