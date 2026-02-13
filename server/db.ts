@@ -154,8 +154,34 @@ export async function initDatabase() {
     if (parseInt(rows[0].count) === 0) {
       await seedData(client);
     }
+
+    await ensureDefaultUsers(client);
   } finally {
     client.release();
+  }
+}
+
+async function ensureDefaultUsers(client: pg.PoolClient) {
+  const adminCheck = await client.query("SELECT id FROM users WHERE email = 'admin@lnsistema.com'");
+  if (adminCheck.rows.length === 0) {
+    await client.query(
+      "INSERT INTO users (name, email, password, role) VALUES ('Admin Master', 'admin@lnsistema.com', 'admin', 'admin') ON CONFLICT (email) DO NOTHING"
+    );
+  } else {
+    await client.query(
+      "UPDATE users SET password = 'admin' WHERE email = 'admin@lnsistema.com' AND password != 'admin'"
+    );
+  }
+
+  const opCheck = await client.query("SELECT id FROM users WHERE email = 'operador@lnsistema.com'");
+  if (opCheck.rows.length === 0) {
+    await client.query(
+      "INSERT INTO users (name, email, password, role) VALUES ('Operador Silva', 'operador@lnsistema.com', '123', 'operator') ON CONFLICT (email) DO NOTHING"
+    );
+  } else {
+    await client.query(
+      "UPDATE users SET password = '123' WHERE email = 'operador@lnsistema.com' AND password != '123'"
+    );
   }
 }
 
