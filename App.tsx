@@ -14,14 +14,27 @@ import { Departments } from './views/Departments';
 import { Users } from './views/Users';
 import { Help } from './views/Help';
 import { DocumentsView } from './views/Documents';
-import { loadData, saveData } from './store';
 import { AppState, User } from './types';
 import { loadAllData, apiAdd, apiUpdate, apiDelete } from './apiClient';
 
+const EMPTY_DATA: AppState = {
+  users: [],
+  departments: [],
+  employees: [],
+  stock: [],
+  movements: [],
+  assets: [],
+  equipments: [],
+  certificates: [],
+  ppes: [],
+  ppeDeliveries: [],
+};
+
 const App: React.FC = () => {
-  const [data, setData] = useState<AppState>(loadData());
+  const [data, setData] = useState<AppState>(EMPTY_DATA);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState<string | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('ln_current_user');
     if (saved) {
@@ -58,9 +71,9 @@ const App: React.FC = () => {
       mapped.ppeDeliveries.forEach((pd: any) => { pd.id = String(pd.id); if(pd.ppeId) pd.ppeId = String(pd.ppeId); if(pd.employeeId) pd.employeeId = String(pd.employeeId); });
 
       setData(mapped);
-      saveData(mapped);
-    } catch {
-      console.log('Using cached data (offline)');
+      setApiError(null);
+    } catch (err: any) {
+      setApiError(err?.message || 'Nao foi possivel conectar ao backend.');
     } finally {
       setLoading(false);
     }
@@ -82,8 +95,9 @@ const App: React.FC = () => {
   }, [fetchData]);
 
   useEffect(() => {
-    saveData(data);
-  }, [data]);
+    // Clear legacy local cache so data is always sourced from API.
+    localStorage.removeItem('ln_sistema_data');
+  }, []);
 
   const handleLogin = (user: User) => {
     setCurrentUser(user);
@@ -162,8 +176,29 @@ const App: React.FC = () => {
     );
   }
 
+  if (apiError && data.users.length === 0) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-xl w-full bg-white border border-rose-200 rounded-2xl p-6 shadow-sm">
+          <h1 className="text-xl font-bold text-slate-900 mb-2">Falha ao conectar com o banco</h1>
+          <p className="text-slate-700 mb-4">O sistema nao conseguiu carregar dados da API/Neon.</p>
+          <p className="text-sm text-rose-700 mb-6">Detalhe: {apiError}</p>
+          <button
+            onClick={() => {
+              setLoading(true);
+              fetchData();
+            }}
+            className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!currentUser) {
-    return <Login users={data.users} onLogin={handleLogin} />;
+    return <Login onLogin={handleLogin} />;
   }
 
   return (

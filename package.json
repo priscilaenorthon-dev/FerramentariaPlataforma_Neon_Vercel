@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "API_PORT=3001 tsx server/index.ts & vite & wait",
+    "dev": "set API_PORT=3001&& tsx server/index.ts",
+    "dev:web": "vite",
+    "dev:all": "npm run dev",
     "build": "vite build",
-    "start": "API_PORT=5000 tsx server/index.ts"
+    "start": "set API_PORT=5000&& tsx server/index.ts"
   },
   "dependencies": {
     "@types/cors": "^2.8.19",

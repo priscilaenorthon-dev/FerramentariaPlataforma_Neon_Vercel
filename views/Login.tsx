@@ -4,11 +4,10 @@ import { User } from '../types';
 import { loginUser } from '../apiClient';
 
 interface LoginProps {
-  users: User[];
   onLogin: (user: User) => void;
 }
 
-export const Login: React.FC<LoginProps> = ({ users, onLogin }) => {
+export const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -26,12 +25,7 @@ export const Login: React.FC<LoginProps> = ({ users, onLogin }) => {
         throw new Error('invalid');
       }
     } catch {
-      const offlineUser = users.find(u => u.email === email && u.password === password);
-      if (offlineUser) {
-        onLogin(offlineUser);
-      } else {
-        setError('E-mail ou senha incorretos.');
-      }
+      setError('Nao foi possivel autenticar na API. Verifique se o backend esta online.');
     } finally {
       setLoading(false);
     }
@@ -85,7 +79,7 @@ export const Login: React.FC<LoginProps> = ({ users, onLogin }) => {
         </form>
 
         <div className="mt-10 text-center">
-          <p className="text-xs text-slate-400 font-medium">Modo Offline Habilitado • Sincronização em Tempo Real</p>
+          <p className="text-xs text-slate-400 font-medium">Autenticacao online obrigatoria</p>
         </div>
       </div>
     </div>
