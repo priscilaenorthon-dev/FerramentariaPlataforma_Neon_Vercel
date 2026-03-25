@@ -1,12 +1,33 @@
 import pg from 'pg';
 
+const connectionString = process.env.DATABASE_URL_POOLER || process.env.DATABASE_URL;
+
 const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
+  ssl: connectionString?.includes('neon.tech') ? { rejectUnauthorized: false } : undefined,
+  max: parseInt(process.env.DATABASE_POOL_MAX || '10', 10),
+  idleTimeoutMillis: parseInt(process.env.DATABASE_POOL_IDLE_TIMEOUT || '30000', 10),
+  connectionTimeoutMillis: parseInt(process.env.DATABASE_CONNECTION_TIMEOUT || '10000', 10),
 });
 
 export default pool;
 
+let dbInitPromise: Promise<void> | null = null;
+
+export async function ensureDatabaseReady() {
+  if (dbInitPromise) return dbInitPromise;
+  dbInitPromise = initDatabase().catch((err) => {
+    dbInitPromise = null;
+    throw err;
+  });
+  return dbInitPromise;
+}
+
 export async function initDatabase() {
+  if (!connectionString) {
+    throw new Error('DATABASE_URL (or DATABASE_URL_POOLER) is not configured.');
+  }
+
   const client = await pool.connect();
   try {
     await client.query(`

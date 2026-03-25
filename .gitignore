@@ -13,6 +13,23 @@ dist-ssr
 *.local
 dev-dist
 
+# Env files
+.env
+.env.local
+.env.development
+.env.production
+
+# Runtime artifacts
+uploads/
+
+# Local tooling/state
+.agents/
+.config/
+.local/
+
+# Packaging artifacts
+zipFile.zip
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
